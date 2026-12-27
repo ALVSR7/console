@@ -1,9 +1,11 @@
+import ConsoleKit
 import SwiftUI
 
-/// The order of the panel's sections, which the user can change by dragging and which is kept for next time.
+/// The panel's sections: their order, which the user can change by dragging, and which ones show, picked in settings.
+/// Both are kept for next time.
 @MainActor @Observable
 final class Sections {
-    /// Every section's name, in the order they show.
+    /// Every section's name in order, with the hidden ones where they'd be.
     private(set) var names: [String]
     /// The section being dragged, and where its top is.
     private(set) var lifted: Lifted?
@@ -30,12 +32,29 @@ final class Sections {
     @ObservationIgnored private var grip: CGFloat = 0
     @ObservationIgnored private var scrolling: Task<Void, Never>?
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let switches: [String: Switch]
     private static let key = "sections"
 
     /// `names` is the order they come in, for whoever hasn't changed it.
     init(_ names: [String], defaults: UserDefaults = .standard) {
         self.defaults = defaults
         self.names = Self.merge(defaults.stringArray(forKey: Self.key) ?? [], with: names)
+        switches = Dictionary(
+            uniqueKeysWithValues: names.map {
+                ($0, Switch(id: "section.\($0)", startsOn: true, turnOn: {}, turnOff: {}, defaults: defaults))
+            })
+    }
+
+    // MARK: Showing and hiding
+
+    /// The names of the sections on the panel, in order.
+    var shown: [String] { names.filter(isShown) }
+
+    func isShown(_ name: String) -> Bool { switches[name]?.isOn ?? true }
+
+    /// The switch that shows a section. Hiding one turns nothing in it off.
+    func card(_ name: String) -> Card? {
+        switches[name]?.card(glyph: .icon(.layoutTop), title: name, detail: "Show on the panel")
     }
 
     func measure(_ name: String, height: CGFloat) { heights[name] = height }
@@ -46,7 +65,7 @@ final class Sections {
     func drag(_ name: String, from start: CGFloat, to now: CGFloat) {
         pointer = now
         if lifted == nil {
-            let before = names.prefix { $0 != name }.map { heights[$0] ?? 0 }
+            let before = shown.prefix { $0 != name }.map { heights[$0] ?? 0 }
             let top = Self.slots(before).last ?? 0
             grip = start + reading.offset - top
             self.top = name
@@ -73,11 +92,11 @@ final class Sections {
         guard var lifted else { return }
         lifted.top = pointer + reading.offset - grip
         self.lifted = lifted
-        let others = names.filter { $0 != lifted.name }
+        let others = shown.filter { $0 != lifted.name }
         let slots = Self.slots(others.map { heights[$0] ?? 0 })
         var order = others
         order.insert(lifted.name, at: Self.nearest(to: lifted.top, in: slots))
-        if order != names { withAnimation(Theme.Motion.page) { names = order } }
+        if order != shown { withAnimation(Theme.Motion.page) { names = Self.place(order, in: names) } }
     }
 
     /// Scrolls while the pointer is near the top or bottom, faster the closer it gets.
@@ -99,13 +118,15 @@ final class Sections {
     // MARK: Without dragging
 
     func canMove(_ name: String, by places: Int) -> Bool {
-        names.firstIndex(of: name).map { names.indices.contains($0 + places) } ?? false
+        shown.firstIndex(of: name).map { shown.indices.contains($0 + places) } ?? false
     }
 
     func move(_ name: String, by places: Int) {
-        guard canMove(name, by: places), let index = names.firstIndex(of: name) else { return }
+        var order = shown
+        guard let index = order.firstIndex(of: name), order.indices.contains(index + places) else { return }
         top = name
-        withAnimation(Theme.Motion.page) { names.swapAt(index, index + places) }
+        order.swapAt(index, index + places)
+        withAnimation(Theme.Motion.page) { names = Self.place(order, in: names) }
         save()
     }
 
@@ -121,6 +142,12 @@ final class Sections {
             order.insert(name, at: before.map { $0 + 1 } ?? 0)
         }
         return order
+    }
+
+    /// A new order for the sections that show. The hidden ones keep their place, for when they're back.
+    nonisolated static func place(_ shown: [String], in names: [String]) -> [String] {
+        var next = shown.makeIterator()
+        return names.map { shown.contains($0) ? next.next() ?? $0 : $0 }
     }
 
     /// Where a section's top can go among others this tall: above each, and below the last.

@@ -46,7 +46,7 @@ struct Root: View {
                 position: $sections.scroll, isShowing: page == .home, away: -Theme.Size.panel,
                 resize: { resize($homeHeight, to: $0) }, didScroll: sections.didScroll
             ) {
-                HomePage(utilities: utilities, sections: sections)
+                HomePage(utilities: utilities, sections: sections) { open(.settings) }
                     .environment(\.openItems, OpenItems { open(.items($0)) })
             }
             PageScroll(
@@ -68,12 +68,12 @@ struct Root: View {
             guide.closePanel = { dismiss() }
             Task { await login.refresh() }
             updater.panelDidOpen()
-            utilities.forEach { $0.panelDidOpen() }
+            for utility in utilities where sections.isShown(utility.name) { utility.panelDidOpen() }
         }
         .onDisappear {
             guide.closePanel = nil
             updater.panelDidClose()
-            utilities.forEach { $0.panelDidClose() }
+            for utility in utilities where sections.isShown(utility.name) { utility.panelDidClose() }
         }
     }
 
@@ -94,7 +94,7 @@ struct Root: View {
                         ?? [])
             }
         } else {
-            SettingsPage(login: login, updater: updater, hotkey: hotkey)
+            SettingsPage(login: login, updater: updater, hotkey: hotkey, sections: sections)
         }
     }
 

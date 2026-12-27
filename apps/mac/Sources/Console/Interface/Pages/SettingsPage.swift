@@ -8,6 +8,7 @@ struct SettingsPage: View {
     let login: Login
     let updater: Updater
     let hotkey: Hotkey
+    let sections: Sections
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.section) {
@@ -27,6 +28,14 @@ struct SettingsPage: View {
                     AppearanceRow()
                     RowSeparator(icons: false)
                     ToggleColorRow()
+                }
+            }
+            PanelSection(title: "Sections", icon: .layoutTop) {
+                RowCard {
+                    ForEach(sections.names, id: \.self) { name in
+                        if name != sections.names.first { RowSeparator(icons: false) }
+                        if let card = sections.card(name) { SwitchRow(card: card) }
+                    }
                 }
             }
             PanelSection(title: "Console", icon: .logo) {

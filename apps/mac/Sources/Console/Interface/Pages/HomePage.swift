@@ -1,15 +1,35 @@
 import ConsoleKit
 import SwiftUI
 
-/// Every utility's sections, in the user's order. One being dragged lifts off the page, and the rest dim behind it.
+/// The utilities' sections, in the user's order and without the ones hidden in settings. One being dragged lifts off the
+/// page, and the rest dim behind it.
 struct HomePage: View {
     let utilities: [any Utility]
     let sections: Sections
+    let openSettings: () -> Void
     @Environment(\.look) private var look
 
     var body: some View {
-        SectionStack(places: utilities.map { sections.names.firstIndex(of: $0.name) ?? 0 }, lifted: lifted) {
-            ForEach(utilities.indices, id: \.self) { index in
+        Group {
+            if shown.isEmpty { nothing } else { stack }
+        }
+        // A hidden section reads nothing.
+        .onChange(of: Set(sections.shown)) { before, now in
+            for utility in utilities where before.contains(utility.name) != now.contains(utility.name) {
+                if now.contains(utility.name) { utility.panelDidOpen() } else { utility.panelDidClose() }
+            }
+        }
+        .dropdowns()
+        .sensoryFeedback(.alignment, trigger: sections.names)
+        // The panel can close with the button still down.
+        .onDisappear { sections.drop() }
+    }
+
+    private var stack: some View {
+        SectionStack(
+            places: shown.map { sections.names.firstIndex(of: utilities[$0].name) ?? 0 }, lifted: lifted
+        ) {
+            ForEach(shown, id: \.self) { index in
                 let utility = utilities[index], isLifted = sections.lifted?.name == utility.name
                 UtilitySection(utility: utility, sections: sections)
                     .background {
@@ -25,14 +45,19 @@ struct HomePage: View {
                     }
             }
         }
-        .dropdowns()
-        .sensoryFeedback(.alignment, trigger: sections.names)
-        // The panel can close with the button still down.
-        .onDisappear { sections.drop() }
+    }
+
+    /// The places in `utilities` of the ones that show. A utility keeps its number, so hiding one never rebuilds another.
+    private var shown: [Int] { utilities.indices.filter { sections.isShown(utilities[$0].name) } }
+
+    private var nothing: some View {
+        RowCard {
+            Row(title: "All sections are hidden") { ActionButton(title: "Settings", action: openSettings) }
+        }
     }
 
     private var lifted: (index: Int, top: CGFloat)? {
-        guard let lifted = sections.lifted, let index = utilities.firstIndex(where: { $0.name == lifted.name })
+        guard let lifted = sections.lifted, let index = shown.firstIndex(where: { utilities[$0].name == lifted.name })
         else { return nil }
         return (index, lifted.top)
     }
