@@ -13,13 +13,13 @@ struct BackgroundAppTests {
         let record = try #require(
             LaunchRecord(
                 """
-                { "ApplicationType"="Foreground", "LSASN"=ASN:0x0-0x84084:, "LSApplicationChildApplicationASNsArrayKey"=( ASN:0x0-0x85085:, ASN:0x0-0x86086:), "LSApplicationCoalitionPIDsKey"=( 412, 415), "LSApplicationRelatedApplicationCoalitionPIDsArrayKey"=( 398), "LSBundlePath"="/Applications/Chat (Beta), new.app" }
+                { "ApplicationType"="Foreground", "LSASN"=ASN:0x0-0x84084:, "LSApplicationChildApplicationASNsArrayKey"=( ASN:0x0-0x85085:, ASN:0x0-0x86086:), "LSApplicationCoalitionPIDsKey"=( 412, 415), "LSApplicationRelatedApplicationASNsArrayKey"=( ASN:0x0-0x70070:), "LSApplicationRelatedApplicationCoalitionPIDsArrayKey"=( 398), "LSBundlePath"="/Applications/Chat (Beta), new.app" }
                 ---
                 """))
         #expect(record.id == "ASN:0x0-0x84084:")
         #expect(record.path == "/Applications/Chat (Beta), new.app")
         #expect(record.started == [412, 415, 398])
-        #expect(record.children == ["ASN:0x0-0x85085:", "ASN:0x0-0x86086:"])
+        #expect(record.children == ["ASN:0x0-0x85085:", "ASN:0x0-0x86086:", "ASN:0x0-0x70070:"])
         #expect(record.isRegular)
     }
 
@@ -52,8 +52,9 @@ struct BackgroundAppTests {
             20: "/opt/homebrew/bin/node", 30: "/Applications/Editor.app/Contents/MacOS/Editor",
             31: "/opt/homebrew/bin/node", 32: "/bin/zsh", 40: "/Applications/Editor.app/Contents/crash_reporter",
             50: "/System/Library/Frameworks/Metal.framework/XPCServices/MTLCompilerService",
+            51: "/Library/Apple/System/Library/CoreServices/Helper",
         ]
-        let parents: [pid_t: pid_t] = [20: 1, 30: 1, 31: 32, 32: 30, 40: 1, 50: 1]
+        let parents: [pid_t: pid_t] = [20: 1, 30: 1, 31: 32, 32: 30, 40: 1, 50: 1, 51: 1]
         let left = paths.keys.filter {
             !BackgroundApp.belongsToAnother(
                 $0, open: ["/Applications/Editor.app"], path: { paths[$0] }, parent: { parents[$0] })

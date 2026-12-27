@@ -49,7 +49,7 @@ struct Server: Identifiable, Sendable {
     /// Asks it to end, so it can finish what it's doing. The reading is seconds old, so only processes that are
     /// still the same ones are asked.
     func kill() {
-        for listener in listeners where Processes.started(listener.pid) == listener.started {
+        for listener in listeners where Processes.info(of: listener.pid)?.started == listener.started {
             Darwin.kill(listener.pid, SIGTERM)
         }
     }
@@ -76,8 +76,7 @@ struct Server: Identifiable, Sendable {
 
     /// Whether the user runs this themselves, rather than an app or macOS.
     static func isStartedByUser(_ path: String, folder: String?) -> Bool {
-        let system = ["/System/", "/Library/Apple/", "/usr/libexec/", "/usr/sbin/"]
-        guard !system.contains(where: path.hasPrefix), !path.contains("/Library/Developer/CoreSimulator/") else {
+        guard !Processes.isPartOfMacOS(path), !path.contains("/Library/Developer/CoreSimulator/") else {
             return false
         }
         // Helpers that apps download run from there in no folder. Version managers keep node there too, but that runs
@@ -93,11 +92,9 @@ struct Server: Identifiable, Sendable {
         let folder = folder(of: pid)
         guard isStartedByUser(path, folder: folder) else { return nil }
         let ports = ports(of: pid)
-        guard !ports.isEmpty, let info = Processes.info(of: pid), info.pbi_uid == getuid(),
-            let started = Processes.started(pid)
-        else { return nil }
+        guard !ports.isEmpty, let info = Processes.info(of: pid), info.pbi_uid == getuid() else { return nil }
         return Listener(
-            pid: pid, parent: pid_t(info.pbi_ppid), started: started,
+            pid: pid, parent: pid_t(info.pbi_ppid), started: info.started,
             tool: tool(pid, path: path, parent: pid_t(info.pbi_ppid)), place: folder.flatMap { Place($0) }, ports: ports
         )
     }

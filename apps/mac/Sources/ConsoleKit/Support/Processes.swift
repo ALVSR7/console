@@ -27,8 +27,12 @@ public enum Processes {
         return proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size ? info : nil
     }
 
-    /// When it started, in microseconds. A number is reused once its process ends, so both say which one it is.
-    public static func started(_ pid: pid_t) -> UInt64? {
-        info(of: pid).map { $0.pbi_start_tvsec * 1_000_000 + $0.pbi_start_tvusec }
+    public static func isPartOfMacOS(_ path: String) -> Bool {
+        ["/System/", "/Library/Apple/", "/usr/libexec/", "/usr/sbin/"].contains(where: path.hasPrefix)
     }
+}
+
+extension proc_bsdinfo {
+    /// When it started, in microseconds. A number is reused once its process ends, so both say which one it is.
+    public var started: UInt64 { pbi_start_tvsec * 1_000_000 + pbi_start_tvusec }
 }

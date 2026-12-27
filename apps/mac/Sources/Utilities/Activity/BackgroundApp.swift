@@ -29,10 +29,11 @@ struct BackgroundApp: Identifiable, Sendable {
             .joined(separator: ", ")
     }
 
-    /// Asks everything it left to end, never forcing it. The reading is seconds old, so only processes that are still the
-    /// same ones are asked.
+    /// Asks everything it left to end, never forcing it. The reading is seconds old, so it does nothing if the app has
+    /// been opened again, and asks only processes that are still the same ones.
     func quit() {
-        for leftover in leftovers where Processes.started(leftover.pid) == leftover.started {
+        guard LaunchRecord.exited().contains(where: { $0.id == id }) else { return }
+        for leftover in leftovers where Processes.info(of: leftover.pid)?.started == leftover.started {
             kill(leftover.pid, SIGTERM)
         }
     }
@@ -44,18 +45,27 @@ struct BackgroundApp: Identifiable, Sendable {
         guard #available(macOS 27, *) else { return [] }
         let exited = LaunchRecord.exited()
         guard !exited.isEmpty else { return [] }
-        // By where they run from, as for the leftovers, since macOS can spell an app's own path another way.
-        let open = Set(
-            NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }
-                .compactMap { AppMemory.appPath(of: $0.processIdentifier) })
+        let open = openApps()
         return exited.compactMap { record in
             guard let path = record.path else { return nil }
             let helpers = record.children.compactMap(LaunchRecord.read).filter { isHelper($0, of: path) }
             let started = helpers.reduce(record.started) { $0.union($1.started) }
-            let leftovers = started.filter { !belongsToAnother($0, open: open) }.compactMap { leftover($0, of: path) }
+            let leftovers = started.compactMap { leftover($0, of: path, open: open) }
             return leftovers.isEmpty ? nil : BackgroundApp(id: record.id, path: path, leftovers: leftovers)
         }
         .sorted { ($0.bytes, $0.id) > ($1.bytes, $1.id) }
+    }
+
+    /// Where every app with a Dock or menu bar icon runs from, without the helpers inside one. Asked as for the leftovers,
+    /// since macOS can spell an app's own path another way.
+    private static func openApps() -> Set<String> {
+        Set(
+            NSWorkspace.shared.runningApplications.filter { $0.activationPolicy != .prohibited }.compactMap { app in
+                guard let file = Processes.executable(of: app.processIdentifier),
+                    let path = AppMemory.appPath(of: app.processIdentifier)
+                else { return nil }
+                return file.dropFirst(path.count).contains(".app/") ? nil : path
+            })
     }
 
     /// macOS calls every app opened from another its child, such as one opened from Terminal. Those stay; only one inside
@@ -69,7 +79,7 @@ struct BackgroundApp: Identifiable, Sendable {
         _ pid: pid_t, open: Set<String>, path: (pid_t) -> String? = Processes.executable,
         parent: (pid_t) -> pid_t? = { Processes.info(of: $0).map { pid_t($0.pbi_ppid) } }
     ) -> Bool {
-        if path(pid)?.hasPrefix("/System/") == true { return true }
+        if path(pid).map(Processes.isPartOfMacOS) == true { return true }
         var next: pid_t? = pid
         while let pid = next, pid > 1 {
             if let path = path(pid), open.contains(where: { path.hasPrefix($0 + "/") }) { return true }
@@ -78,9 +88,10 @@ struct BackgroundApp: Identifiable, Sendable {
         return false
     }
 
-    private static func leftover(_ pid: pid_t, of app: String) -> Leftover? {
-        guard let bytes = AppMemory.footprint(of: pid), let path = Processes.executable(of: pid),
-            let started = Processes.started(pid)
+    /// Nil for what isn't its to end. When it started is read first, so a number reused halfway never passes for this one.
+    private static func leftover(_ pid: pid_t, of app: String, open: Set<String>) -> Leftover? {
+        guard let started = Processes.info(of: pid)?.started, !belongsToAnother(pid, open: open),
+            let path = Processes.executable(of: pid), let bytes = AppMemory.footprint(of: pid)
         else { return nil }
         // What it was started as says more than a file named after its version, but macOS cuts it short.
         let file = URL(fileURLWithPath: path).lastPathComponent

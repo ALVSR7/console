@@ -102,7 +102,7 @@ public final class Activity: Utility {
     }
 
     private func quit(_ app: BackgroundApp) {
-        app.quit()
+        Task.detached(priority: .userInitiated) { app.quit() }
         waitFor(app.id)
     }
 

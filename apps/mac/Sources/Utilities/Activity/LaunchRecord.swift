@@ -9,7 +9,7 @@ struct LaunchRecord: Sendable {
     let path: String?
     /// Itself, and what it started, however far down and in earlier launches too.
     let started: Set<pid_t>
-    /// Apps opened from it.
+    /// Apps opened from it, in earlier launches too.
     let children: [String]
     /// It has a Dock icon.
     let isRegular: Bool
@@ -17,9 +17,12 @@ struct LaunchRecord: Sendable {
     private enum Key {
         static let exited = "LSApplicationExitedButHasRemainingCoalitionPIDsOrNonForegroundChildrenApplicationsKey"
         static let children = "LSApplicationChildApplicationASNsArrayKey"
+        static let childrenBefore = "LSApplicationRelatedApplicationASNsArrayKey"
         static let started = "LSApplicationCoalitionPIDsKey"
         static let startedBefore = "LSApplicationRelatedApplicationCoalitionPIDsArrayKey"
-        static let read = ["LSASN", "LSBundlePath", "ApplicationType", children, started, startedBefore]
+        static let read = [
+            "LSASN", "LSBundlePath", "ApplicationType", children, childrenBefore, started, startedBefore,
+        ]
     }
 
     /// Apps that have a Dock icon and were quit, with something of theirs still running.
@@ -52,7 +55,7 @@ struct LaunchRecord: Sendable {
         self.id = id
         path = value("LSBundlePath")
         started = Set(pids(Key.started) + pids(Key.startedBefore))
-        children = Self.ids(in: value(Key.children) ?? "")
+        children = [Key.children, Key.childrenBefore].flatMap { Self.ids(in: value($0) ?? "") }
         isRegular = value("ApplicationType") == "Foreground"
     }
 
