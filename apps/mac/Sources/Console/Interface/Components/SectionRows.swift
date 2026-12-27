@@ -5,6 +5,7 @@ import SwiftUI
 struct SectionRows: View {
     let sections: Sections
     @Environment(\.look) private var look
+    @Environment(\.page) private var page
 
     var body: some View {
         // Always declared in the same order, so moving one never rebuilds it.
@@ -33,7 +34,7 @@ struct SectionRows: View {
                 }
             }
         }
-        .sensoryFeedback(.alignment, trigger: names)
+        .sensoryFeedback(.alignment, trigger: names) { _, _ in page?.isShowing == true }
         // The panel can close with the button still down.
         .onDisappear { sections.drop() }
     }

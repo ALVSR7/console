@@ -8,6 +8,7 @@ struct HomePage: View {
     let sections: Sections
     let openSettings: () -> Void
     @Environment(\.look) private var look
+    @Environment(\.page) private var page
 
     var body: some View {
         Group {
@@ -20,7 +21,8 @@ struct HomePage: View {
             }
         }
         .dropdowns()
-        .sensoryFeedback(.alignment, trigger: sections.names)
+        // Only for what's in sight: settings changes them too.
+        .sensoryFeedback(.alignment, trigger: sections.names) { _, _ in page?.isShowing == true }
         // The panel can close with the button still down.
         .onDisappear { sections.drop() }
     }

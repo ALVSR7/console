@@ -90,7 +90,9 @@ final class Sections {
         scrolling = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
-                let top = Theme.Size.header + Theme.Space.section, bottom = reading.height - Theme.Space.section * 2
+                // The pointer is measured from the panel's top, and the page's height without the header.
+                let top = Theme.Size.header + Theme.Space.section
+                let bottom = Theme.Size.header + reading.height - Theme.Space.section * 2
                 let past = pointer < top ? pointer - top : max(pointer - bottom, 0)
                 let step = min(max(past * Theme.Motion.edgeScroll, -Theme.Motion.edgeStep), Theme.Motion.edgeStep)
                 let next = min(max(reading.offset + step, 0), max(reading.end, 0))
