@@ -31,12 +31,7 @@ struct SettingsPage: View {
                 }
             }
             PanelSection(title: "Sections", icon: .layoutTop) {
-                RowCard {
-                    ForEach(sections.names, id: \.self) { name in
-                        if name != sections.names.first { RowSeparator(icons: false) }
-                        if let card = sections.card(name) { SwitchRow(card: card) }
-                    }
-                }
+                RowCard { SectionRows(sections: sections) }
             }
             PanelSection(title: "Console", icon: .logo) {
                 RowCard {

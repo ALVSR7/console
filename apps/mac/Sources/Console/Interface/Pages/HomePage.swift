@@ -14,7 +14,7 @@ struct HomePage: View {
             if shown.isEmpty { nothing } else { stack }
         }
         // A hidden section reads nothing.
-        .onChange(of: Set(sections.shown)) { before, now in
+        .onChange(of: Set(sections.names)) { before, now in
             for utility in utilities where before.contains(utility.name) != now.contains(utility.name) {
                 if now.contains(utility.name) { utility.panelDidOpen() } else { utility.panelDidClose() }
             }
@@ -48,7 +48,7 @@ struct HomePage: View {
     }
 
     /// The places in `utilities` of the ones that show. A utility keeps its number, so hiding one never rebuilds another.
-    private var shown: [Int] { utilities.indices.filter { sections.isShown(utilities[$0].name) } }
+    private var shown: [Int] { utilities.indices.filter { sections.names.contains(utilities[$0].name) } }
 
     private var nothing: some View {
         RowCard {

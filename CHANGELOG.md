@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Added settings to hide sections you don't use
+- Added settings to hide & reorder sections
 
 ## 1.6.0
 
