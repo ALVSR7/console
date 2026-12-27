@@ -25,6 +25,8 @@ struct SectionRows: View {
                                 .opacity(isLifted || name == names.first ? 0 : 1)
                         }
                         .opacity(sections.lifted == nil || isLifted ? 1 : Theme.Palette.behind)
+                        // A row that makes way moves whole, or its handle trails behind.
+                        .geometryGroup()
                         .zIndex(sections.top == name ? 1 : 0)
                         .onGeometryChange(for: CGFloat.self) {
                             $0.size.height
