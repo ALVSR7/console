@@ -46,7 +46,7 @@ apps/
         Stim/             "Power": Utility (the feature), Helper (root daemon), Support (shared XPC)
         Tools/            The mirror and the flashlight
         Hide/             "Interface": tweaks, autohiding, and ProtectionOverride
-        Activity/         Memory, CPU, quitting apps
+        Activity/         Memory, CPU, quitting apps & what they leave running
           Ports/          What runs on open ports, a peek at its page, and killing it
         Storage/          Disk space, and what can be cleared
     Resources/            App icon, accent color, fonts, Info.plist, the AppleScript dictionary

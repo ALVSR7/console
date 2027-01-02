@@ -51,6 +51,12 @@ Behavior we learned the hard way. Read the part you're changing, and add what yo
 - **Each new icon ignores the setting** until it changes, so Console allows it, then disallows it. macOS makes a new one when an app starts using the permission again, and when MenuBarAgent restarts
 - **The icon has no window to look for.** `IconWatcher` follows the one log line that announces it. This needs an admin account
 
+## Apps in the background
+
+- **A quit app can still be in the Dock,** from macOS 27 on, as "Running in Background". That's anything it started that hasn't ended, or a helper app without a Dock icon
+- **`lsappinfo` knows which.** `find --includeExitedApplications` lists them, and `info` has the numbers of what's left. No permission needed. Asked about an app that's gone, `info` can answer about another
+- **Its children aren't all its own.** macOS counts every app opened from it, such as one opened from Terminal, so `lsappinfo kill -childapps` would close those too. Console ends only what's inside the app or was started by it, and asks, where the Dock forces
+
 ## Peek
 
 - **A page in Peek is a stranger,** even from this Mac. It gets nothing from Console: no camera or microphone, clicks, typing, dialogs, new windows, downloads or other apps, and nothing it saves is kept. It can still load from the internet, as in a browser

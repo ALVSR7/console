@@ -2,8 +2,8 @@ import AppKit
 import ConsoleKit
 import Observation
 
-/// What the Mac is busy with: memory and CPU at a glance, which apps hold the most memory, and what runs on open
-/// ports. It reads only while the panel is open.
+/// What the Mac is busy with: memory and CPU at a glance, which apps hold the most memory, which ones still run
+/// after being quit, and what runs on open ports. It reads only while the panel is open.
 @MainActor
 @Observable
 public final class Activity: Utility {
@@ -14,6 +14,7 @@ public final class Activity: Utility {
     /// Nil until two readings after the panel opens, so the first number isn't an average since it last closed.
     private var load: Double?
     private var apps: [AppMemory.Group] = []
+    private var backgroundApps: [BackgroundApp] = []
     @ObservationIgnored private var ticks = System.Ticks.now()
     @ObservationIgnored private var refresh: Task<Void, Never>?
     @ObservationIgnored private var icons: [String: NSImage] = [:]
@@ -53,8 +54,23 @@ public final class Activity: Utility {
                             ? Action(Self.isSimulator(app) ? "Shut down" : "Quit") { [self] in quit(app) } : nil,
                         isBusy: quitting.contains(app.id))
                 }),
+            background,
             ports.ranking,
         ].compactMap(\.self)
+    }
+
+    /// Nil with none, so the list only shows when there's something in it.
+    private var background: Ranking? {
+        guard !backgroundApps.isEmpty else { return nil }
+        let entries = backgroundApps.map { app in
+            Ranking.Entry(
+                id: app.id, glyph: .app(icon(for: app.path)), title: name(for: app.path),
+                detail: "Running in background", value: Bytes.text(app.bytes, unit: .memory),
+                info: "It was quit, but this is still running\n\n\(app.names)",
+                action: Action("Quit", confirmation: app.hasTools ? "Sure?" : nil) { [self] in quit(app) },
+                isBusy: quitting.contains(app.id))
+        }
+        return Ranking(title: "Running in background", length: entries.count, entries: entries)
     }
 
     public func panelDidOpen() {
@@ -81,11 +97,20 @@ public final class Activity: Utility {
     }
 
     private func quit(_ app: AppMemory.Group) {
-        quitting.insert(app.id)
         app.copies.forEach(Quit.app)
+        waitFor(app.id)
+    }
+
+    private func quit(_ app: BackgroundApp) {
+        Task.detached(priority: .userInitiated) { app.quit() }
+        waitFor(app.id)
+    }
+
+    private func waitFor(_ id: String) {
+        quitting.insert(id)
         Task { [weak self] in
             try? await Task.sleep(for: Self.quitWait)
-            self?.quitting.remove(app.id)
+            self?.quitting.remove(id)
         }
     }
 
@@ -109,7 +134,11 @@ public final class Activity: Utility {
             reading.apps.filter { !Quit.isPartOfMacOS($0.path, inDock: inDock) }, id: identifier)
         quittable = Set(
             apps.prefix(Self.topApps).filter { $0.copies.allSatisfy { Quit.canQuit($0, inDock: inDock) } }.map(\.id))
-        quitting.formIntersection(apps.map(\.id))
+        // After the rest, which it would hold up if macOS is slow to answer.
+        let background = await Task.detached(priority: .utility) { BackgroundApp.sample() }.value
+        guard !Task.isCancelled else { return }
+        backgroundApps = background
+        quitting.formIntersection(apps.map(\.id) + backgroundApps.map(\.id))
     }
 
     /// What makes two copies the same app: the bundle identifier, or the path for anything without one.
