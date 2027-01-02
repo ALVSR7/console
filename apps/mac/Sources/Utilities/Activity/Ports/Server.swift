@@ -49,7 +49,7 @@ struct Server: Identifiable, Sendable {
     /// Asks it to end, so it can finish what it's doing. The reading is seconds old, so only processes that are
     /// still the same ones are asked.
     func kill() {
-        for listener in listeners where Self.info(of: listener.pid).map(Self.started) == listener.started {
+        for listener in listeners where Processes.info(of: listener.pid)?.started == listener.started {
             Darwin.kill(listener.pid, SIGTERM)
         }
     }
@@ -76,8 +76,7 @@ struct Server: Identifiable, Sendable {
 
     /// Whether the user runs this themselves, rather than an app or macOS.
     static func isStartedByUser(_ path: String, folder: String?) -> Bool {
-        let system = ["/System/", "/Library/Apple/", "/usr/libexec/", "/usr/sbin/"]
-        guard !system.contains(where: path.hasPrefix), !path.contains("/Library/Developer/CoreSimulator/") else {
+        guard !Processes.isPartOfMacOS(path), !path.contains("/Library/Developer/CoreSimulator/") else {
             return false
         }
         // Helpers that apps download run from there in no folder. Version managers keep node there too, but that runs
@@ -93,9 +92,9 @@ struct Server: Identifiable, Sendable {
         let folder = folder(of: pid)
         guard isStartedByUser(path, folder: folder) else { return nil }
         let ports = ports(of: pid)
-        guard !ports.isEmpty, let info = info(of: pid), info.pbi_uid == getuid() else { return nil }
+        guard !ports.isEmpty, let info = Processes.info(of: pid), info.pbi_uid == getuid() else { return nil }
         return Listener(
-            pid: pid, parent: pid_t(info.pbi_ppid), started: started(info),
+            pid: pid, parent: pid_t(info.pbi_ppid), started: info.started,
             tool: tool(pid, path: path, parent: pid_t(info.pbi_ppid)), place: folder.flatMap { Place($0) }, ports: ports
         )
     }
@@ -108,16 +107,6 @@ struct Server: Identifiable, Sendable {
         if let tool = Tool.name(in: Tool.arguments(of: pid)) { return tool }
         guard let starter = Processes.executable(of: parent), Tool.isRunner(starter) else { return name }
         return Tool.name(in: Tool.arguments(of: parent)) ?? name
-    }
-
-    private static func info(of pid: pid_t) -> proc_bsdinfo? {
-        var info = proc_bsdinfo()
-        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
-        return proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size ? info : nil
-    }
-
-    private static func started(_ info: proc_bsdinfo) -> UInt64 {
-        info.pbi_start_tvsec * 1_000_000 + info.pbi_start_tvusec
     }
 
     private static func folder(of pid: pid_t) -> String? {

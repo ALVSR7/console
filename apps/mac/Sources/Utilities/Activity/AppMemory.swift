@@ -45,7 +45,7 @@ enum AppMemory {
     }
 
     /// The process's memory footprint, the number Activity Monitor shows as Memory.
-    private static func footprint(of pid: pid_t) -> UInt64? {
+    static func footprint(of pid: pid_t) -> UInt64? {
         var info = rusage_info_v4()
         let result = withUnsafeMutablePointer(to: &info) {
             $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V4, $0) }
@@ -54,7 +54,7 @@ enum AppMemory {
     }
 
     /// The outermost app bundle the process runs from, so a helper inside Chrome.app counts as Chrome.
-    private static func appPath(of pid: pid_t) -> String? {
+    static func appPath(of pid: pid_t) -> String? {
         guard let components = Processes.executable(of: pid)?.split(separator: "/", omittingEmptySubsequences: false)
         else {
             return nil

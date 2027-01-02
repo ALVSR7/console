@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added apps left running in background to Activity, with a button to quit them
+
 ## 1.6.0
 
 - Improved scrolling, the slide back from settings & memory use, by [Satyamaaan](https://github.com/Satyamaaan)
